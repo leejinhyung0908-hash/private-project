@@ -1,0 +1,143 @@
+name: spring-server
+
+services:
+  eureka:
+    build:
+      context: .
+      dockerfile: ./server/eureka/Dockerfile
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - spring-cloud-network
+
+  config:
+    build:
+      context: .
+      dockerfile: ./server/config/Dockerfile
+    container_name: config-server
+    ports:
+      - "8888:8888"
+    networks:
+      - spring-cloud-network
+    depends_on:
+      - eureka
+    environment:
+      - SPRING_PROFILES_ACTIVE=native
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka:8761/eureka/
+
+  discovery:
+    build:
+      context: .
+      dockerfile: ./server/discovery/Dockerfile
+    container_name: discovery-server
+    ports:
+      - "8081:8080"
+    networks:
+      - spring-cloud-network
+    depends_on:
+      - eureka
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka:8761/eureka/
+
+  common:
+    build:
+      context: .
+      dockerfile: ./service/common/Dockerfile
+    container_name: common-service
+    ports:
+      - "8083:8080"
+    networks:
+      - spring-cloud-network
+    depends_on:
+      - eureka
+      - kroaddy
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://kroaddy:5432/kroaddy
+      - SPRING_DATASOURCE_USERNAME=kroaddy
+      - SPRING_DATASOURCE_PASSWORD=12345678
+
+  soccer:
+    build:
+      context: .
+      dockerfile: ./service/soccer/Dockerfile
+    container_name: soccer-service
+    ports:
+      - "8080:8080"
+    networks:
+      - spring-cloud-network
+    depends_on:
+      - eureka
+      - kroaddy
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://kroaddy:5432/kroaddy
+      - SPRING_DATASOURCE_USERNAME=kroaddy
+      - SPRING_DATASOURCE_PASSWORD=12345678
+
+  user:
+    build:
+      context: .
+      dockerfile: ./service/user/Dockerfile
+    container_name: user-service
+    ports:
+      - "8084:8080"
+    networks:
+      - spring-cloud-network
+    depends_on:
+      - eureka
+      - kroaddy
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://kroaddy:5432/kroaddy
+      - SPRING_DATASOURCE_USERNAME=kroaddy
+      - SPRING_DATASOURCE_PASSWORD=12345678
+
+  kroaddy:
+    image: postgres:15-alpine
+    container_name: kroaddy
+    ports:
+      - "5432:5432"
+    networks:
+      - spring-cloud-network
+    environment:
+      - POSTGRES_USER=kroaddy
+      - POSTGRES_PASSWORD=12345678
+      - POSTGRES_DB=kroaddy
+    volumes:
+      - kroaddy_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U kroaddy" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ui-server:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ui-server
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_GATEWAY_URL=http://localhost:8081
+    restart: unless-stopped
+    networks:
+      - spring-cloud-network
+    depends_on:
+      - discovery
+
+networks:
+  spring-cloud-network:
+    driver: bridge
+    external: false
+
+volumes:
+  kroaddy_postgres_data:
+    external: false

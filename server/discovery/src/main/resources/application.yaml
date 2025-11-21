@@ -1,0 +1,59 @@
+spring:
+  application:
+    name: discovery
+  main:
+    web-application-type: reactive
+  cloud:
+    config:
+      enabled: false
+    loadbalancer:
+      cache:
+        enabled: true
+        ttl: 10s
+        capacity: 256
+    gateway:
+      routes:
+        # Soccer Service Routes
+        - id: soccer-service
+          uri: lb://SOCCER
+          predicates:
+            - Path=/api/soccer/**
+        # User Service Routes
+        - id: user-service
+          uri: lb://USER
+          predicates:
+            - Path=/api/user/**
+        # Common Service Routes
+        - id: common-service
+          uri: lb://COMMON
+          predicates:
+            - Path=/api/common/**
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:3000"
+              - "http://ui-server:3000"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders:
+              - "*"
+            allowCredentials: true
+
+server:
+  port: 8080
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}

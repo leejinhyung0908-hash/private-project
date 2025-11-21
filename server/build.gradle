@@ -1,0 +1,4 @@
+//이게 3.5.7로 빌드하기 위한 빈 모듈임임
+bootJar.enabled = false
+jar.enabled = false
+
